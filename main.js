@@ -785,8 +785,8 @@ if (footerCanvas) {
 
   // EmailJS configuration — replace TEMPLATE_ID and PUBLIC_KEY with your EmailJS IDs
   const EMAILJS_SERVICE_ID = 'service_4z5celn';
-  const EMAILJS_TEMPLATE_ID = 'YOUR_TEMPLATE_ID';
-  const EMAILJS_PUBLIC_KEY = 'YOUR_PUBLIC_KEY';
+  const EMAILJS_TEMPLATE_ID = 'template_yxkviq2';
+  const EMAILJS_PUBLIC_KEY = 'ucLoidrh-UTZdp-VQ';
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

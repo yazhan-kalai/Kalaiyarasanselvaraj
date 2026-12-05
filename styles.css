@@ -440,6 +440,10 @@ img {
   z-index: 1;
 }
 
+#hero-canvas {
+  opacity: 0.4;
+}
+
 .hero-vignette {
   position: absolute;
   inset: 0;
@@ -896,57 +900,86 @@ img {
   margin-top: 2.25rem;
 }
 
-/* Signature Dennis Snellenberg Circular Magnetic Button */
-.circle-btn {
+/* Capsule Magnetic Button + After Effects Keyframe Style */
+.capsule-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: clamp(148px, 12vw, 180px);
-  height: clamp(148px, 12vw, 180px);
-  border-radius: 50%;
+  padding: 1.05rem 2.35rem;
+  border-radius: 999px;
   background: var(--dark);
   color: var(--ink-light);
+  border: 1px solid var(--border-light);
   overflow: hidden;
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 500;
-  transition: transform 0.35s var(--ease-expo);
+  transition: transform 0.35s var(--ease-expo), border-color 0.3s;
 }
 
-.circle-btn-fill {
+.capsule-btn-fill {
   position: absolute;
   inset: 0;
   background: var(--accent);
-  border-radius: 50%;
+  border-radius: 999px;
   transform: translateY(102%);
   transition: transform 0.45s var(--ease-expo);
 }
 
-.circle-btn-label {
+.capsule-btn-label {
   position: relative;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
   transition: color 0.3s ease;
 }
 
-.circle-btn:hover .circle-btn-fill {
+.ae-key-diamond {
+  display: inline-block;
+  font-size: 0.72rem;
+  color: var(--accent);
+  transition: transform 0.45s var(--ease-expo), color 0.3s ease;
+}
+
+.capsule-btn:hover {
+  border-color: var(--accent);
+}
+
+.capsule-btn:hover .capsule-btn-fill {
   transform: translateY(0);
 }
 
-.circle-btn:hover .circle-btn-label {
+.capsule-btn:hover .capsule-btn-label {
   color: var(--dark);
 }
 
-.circle-btn-accent {
+.capsule-btn:hover .ae-key-diamond {
+  color: var(--dark);
+  transform: rotate(90deg) scale(1.2);
+}
+
+.capsule-btn-accent {
   background: var(--accent);
   color: var(--dark);
+  border-color: var(--accent);
 }
 
-.circle-btn-accent .circle-btn-fill {
+.capsule-btn-accent .ae-key-diamond {
+  color: var(--dark);
+}
+
+.capsule-btn-accent .capsule-btn-fill {
   background: var(--light);
 }
 
-.circle-btn-accent:hover .circle-btn-label {
+.capsule-btn-accent:hover {
+  border-color: var(--light);
+}
+
+.capsule-btn-accent:hover .capsule-btn-label,
+.capsule-btn-accent:hover .ae-key-diamond {
   color: var(--dark);
 }
 
@@ -1364,10 +1397,13 @@ img {
   flex-shrink: 0;
 }
 
-.tool-icon-svg svg {
+.tool-icon-svg svg,
+.tool-icon-svg img {
   width: 38px;
   height: 38px;
   display: block;
+  object-fit: contain;
+  border-radius: 8px;
 }
 
 .tool-label {
@@ -1511,7 +1547,7 @@ img {
   position: relative;
   display: flex;
   align-items: center;
-  margin: clamp(3.5rem, 6vw, 4.5rem) 0 clamp(5rem, 8vw, 6.5rem);
+  margin: clamp(2.5rem, 4.5vw, 3.5rem) 0 clamp(3rem, 5vw, 4rem);
 }
 
 .contact-divider {
@@ -1520,9 +1556,9 @@ img {
   background: var(--border-dark);
 }
 
-.contact-circle-cta {
+.contact-capsule-cta {
   position: absolute;
-  right: clamp(1rem, 8vw, 6rem);
+  right: clamp(0rem, 4vw, 3rem);
 }
 
 .contact-pills {
