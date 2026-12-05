@@ -1,23 +1,27 @@
 /* =========================================================
-   ANTIGRAVITY MICRO-DOTTED PARTICLE & GRAPH ENGINE
-   Clean, neat micro-dots with gentle float, spring physics,
-   and cursor-reactive graph connections.
+   AFTER EFFECTS TIMELINE INTERACTIVE CANVAS
+   Subtle AE timecode ruler, layer bars, diamond keyframes (◆),
+   bezier easing curves, and a cursor-scrubbing CTI playhead.
    ========================================================= */
-class MicroDotGraph {
+class AfterEffectsTimeline {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.density = options.density || 1;
-    this.linkDist = options.linkDist || 115;
-    this.mouseRadius = options.mouseRadius || 165;
-    this.accentRGB = options.accentRGB || '202, 255, 51';
-    this.baseRGB = options.baseRGB || '255, 255, 255';
+    this.isHero = options.isHero !== false;
+    this.palette = [
+      '202, 255, 51',   // #CAFF33 Electric Lime
+      '66, 133, 244',   // #4285F4 AE Blue
+      '167, 139, 250',  // #A78BFA Violet
+      '52, 211, 153',   // #34D399 Mint
+      '255, 255, 255'   // Crisp White
+    ];
 
-    this.particles = [];
+    this.tracks = [];
+    this.keyframes = [];
     this.mouse = { x: -9999, y: -9999, active: false };
+    this.playheadX = -9999;
     this.width = 0;
     this.height = 0;
-    this.rafId = null;
     this.isVisible = true;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -30,7 +34,7 @@ class MicroDotGraph {
     if (this.reducedMotion) {
       this.drawFrame(0);
     } else {
-      this.loop(0);
+      requestAnimationFrame((t) => this.loop(t));
     }
   }
 
@@ -42,35 +46,41 @@ class MicroDotGraph {
     this.canvas.width = Math.floor(this.width * dpr);
     this.canvas.height = Math.floor(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.buildParticles();
+    this.buildTimeline();
   }
 
-  buildParticles() {
-    this.particles = [];
-    // Structured organic micro-grid with subtle jitter for a neat, clean graph
-    const spacing = Math.max(46, Math.round(62 / Math.sqrt(this.density)));
-    const cols = Math.ceil(this.width / spacing) + 1;
-    const rows = Math.ceil(this.height / spacing) + 1;
+  buildTimeline() {
+    this.tracks = [];
+    this.keyframes = [];
 
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const jitterX = (Math.random() - 0.5) * spacing * 0.58;
-        const jitterY = (Math.random() - 0.5) * spacing * 0.58;
-        const homeX = c * spacing + jitterX;
-        const homeY = r * spacing + jitterY;
+    const trackCount = this.isHero ? 9 : 5;
+    const topPad = this.isHero ? 96 : 60;
+    const bottomPad = this.isHero ? 150 : 60;
+    const usableH = Math.max(160, this.height - topPad - bottomPad);
+    const rowStep = usableH / trackCount;
 
-        this.particles.push({
-          homeX,
-          homeY,
-          x: homeX,
-          y: homeY,
-          vx: 0,
-          vy: 0,
-          radius: 0.9 + Math.random() * 1.15,
-          phase: Math.random() * Math.PI * 2,
-          speed: 0.00045 + Math.random() * 0.00055,
-          amp: 4 + Math.random() * 6,
-          isAccentSeed: Math.random() < 0.14
+    for (let i = 0; i < trackCount; i++) {
+      const y = topPad + rowStep * (i + 0.5);
+      const color = this.palette[i % this.palette.length];
+      const barStart = Math.random() * (this.width * 0.35);
+      const barEnd = this.width * (0.55 + Math.random() * 0.42);
+      const speed = (i % 2 === 0 ? 1 : -1) * (0.08 + Math.random() * 0.14);
+
+      this.tracks.push({ y, color, barStart, barEnd, speed, phase: Math.random() * Math.PI * 2 });
+
+      const kfCount = 3 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < kfCount; k++) {
+        const ratio = (k + 0.4 + Math.random() * 0.35) / kfCount;
+        const x = barStart + (barEnd - barStart) * Math.min(0.95, ratio);
+        this.keyframes.push({
+          trackIdx: i,
+          homeX: x,
+          x,
+          y,
+          color,
+          size: 4.5 + Math.random() * 2,
+          isEasyEase: k % 2 === 1,
+          phase: Math.random() * Math.PI * 2
         });
       }
     }
@@ -78,12 +88,15 @@ class MicroDotGraph {
 
   bindEvents() {
     window.addEventListener('resize', () => this.resize(), { passive: true });
-
     const target = this.canvas.parentElement;
+
     target.addEventListener('mousemove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
       this.mouse.x = e.clientX - rect.left;
       this.mouse.y = e.clientY - rect.top;
+      if (!this.mouse.active) {
+        this.playheadX = this.mouse.x;
+      }
       this.mouse.active = true;
     }, { passive: true });
 
@@ -101,110 +114,171 @@ class MicroDotGraph {
     }
   }
 
+  drawDiamond(ctx, x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - s);
+    ctx.lineTo(x + s, y);
+    ctx.lineTo(x, y + s);
+    ctx.lineTo(x - s, y);
+    ctx.closePath();
+  }
+
+  drawHourglassKeyframe(ctx, x, y, s) {
+    // Classic After Effects Easy-Ease hourglass/bezier keyframe silhouette
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.75, y - s * 0.75);
+    ctx.quadraticCurveTo(x - s * 0.15, y, x - s * 0.75, y + s * 0.75);
+    ctx.lineTo(x + s * 0.75, y + s * 0.75);
+    ctx.quadraticCurveTo(x + s * 0.15, y, x + s * 0.75, y - s * 0.75);
+    ctx.closePath();
+  }
+
   drawFrame(time) {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    const pts = this.particles;
-    const len = pts.length;
-    const linkDistSq = this.linkDist * this.linkDist;
-    const mouseRadSq = this.mouseRadius * this.mouseRadius;
+    // Smoothly glide CTI playhead toward cursor X (or gentle auto-scrub when idle)
+    const autoX = ((time * 0.035) % (this.width + 120)) - 60;
+    const targetPlayhead = this.mouse.active ? this.mouse.x : autoX;
+    if (this.playheadX < -500) this.playheadX = targetPlayhead;
+    this.playheadX += (targetPlayhead - this.playheadX) * (this.mouse.active ? 0.18 : 0.04);
 
-    // 1. Update positions with anti-gravity float + mouse spring repulsion
-    for (let i = 0; i < len; i++) {
-      const p = pts[i];
-      const floatX = this.reducedMotion ? 0 : Math.cos(time * p.speed + p.phase) * p.amp;
-      const floatY = this.reducedMotion ? 0 : Math.sin(time * p.speed * 1.15 + p.phase) * p.amp;
-
-      const targetX = p.homeX + floatX;
-      const targetY = p.homeY + floatY;
-
-      if (this.mouse.active && !this.reducedMotion) {
-        const dx = p.x - this.mouse.x;
-        const dy = p.y - this.mouse.y;
-        const dSq = dx * dx + dy * dy;
-        if (dSq < mouseRadSq && dSq > 0.01) {
-          const dist = Math.sqrt(dSq);
-          const force = (1 - dist / this.mouseRadius) * 2.2;
-          p.vx += (dx / dist) * force;
-          p.vy += (dy / dist) * force;
-        }
-      }
-
-      // Spring back to floating home position
-      p.vx += (targetX - p.x) * 0.045;
-      p.vy += (targetY - p.y) * 0.045;
-      p.vx *= 0.86;
-      p.vy *= 0.86;
-
-      p.x += p.vx;
-      p.y += p.vy;
-    }
-
-    // 2. Draw clean graph edges between neighboring micro-dots
-    ctx.lineWidth = 0.7;
-    for (let i = 0; i < len; i++) {
-      const a = pts[i];
-      let aMouseBoost = 0;
-      if (this.mouse.active) {
-        const mdx = a.x - this.mouse.x;
-        const mdy = a.y - this.mouse.y;
-        const mdSq = mdx * mdx + mdy * mdy;
-        if (mdSq < mouseRadSq) {
-          aMouseBoost = 1 - Math.sqrt(mdSq) / this.mouseRadius;
-        }
-      }
-
-      for (let j = i + 1; j < len; j++) {
-        const b = pts[j];
-        const dx = a.x - b.x;
-        if (dx > this.linkDist || dx < -this.linkDist) continue;
-        const dy = a.y - b.y;
-        if (dy > this.linkDist || dy < -this.linkDist) continue;
-
-        const dSq = dx * dx + dy * dy;
-        if (dSq < linkDistSq) {
-          const distFactor = 1 - Math.sqrt(dSq) / this.linkDist;
-          if (aMouseBoost > 0.08) {
-            const alpha = distFactor * (0.1 + aMouseBoost * 0.38);
-            ctx.strokeStyle = `rgba(${this.accentRGB}, ${alpha.toFixed(3)})`;
-          } else {
-            const alpha = distFactor * 0.11;
-            ctx.strokeStyle = `rgba(${this.baseRGB}, ${alpha.toFixed(3)})`;
-          }
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.stroke();
-        }
-      }
-    }
-
-    // 3. Draw micro-dotted particle nodes
-    for (let i = 0; i < len; i++) {
-      const p = pts[i];
-      let boost = 0;
-      if (this.mouse.active) {
-        const dx = p.x - this.mouse.x;
-        const dy = p.y - this.mouse.y;
-        const dSq = dx * dx + dy * dy;
-        if (dSq < mouseRadSq) {
-          boost = 1 - Math.sqrt(dSq) / this.mouseRadius;
-        }
-      }
-
-      const r = p.radius + boost * 1.3;
-      if (p.isAccentSeed || boost > 0.22) {
-        const alpha = Math.min(0.95, 0.35 + boost * 0.65);
-        ctx.fillStyle = `rgba(${this.accentRGB}, ${alpha.toFixed(3)})`;
-      } else {
-        const alpha = 0.28 + boost * 0.45;
-        ctx.fillStyle = `rgba(${this.baseRGB}, ${alpha.toFixed(3)})`;
-      }
-
+    // 1. Subtle AE Timecode Ruler along top
+    if (this.isHero) {
+      const rulerY = 74;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.moveTo(0, rulerY);
+      ctx.lineTo(this.width, rulerY);
+      ctx.stroke();
+
+      const majorStep = 120;
+      const minorStep = 24;
+      ctx.font = '500 9px "DM Sans", monospace';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+      let sec = 0;
+      for (let x = 24; x < this.width; x += minorStep) {
+        const isMajor = (x - 24) % majorStep === 0;
+        const tickH = isMajor ? 9 : 4;
+        ctx.beginPath();
+        ctx.moveTo(x, rulerY - tickH);
+        ctx.lineTo(x, rulerY);
+        ctx.stroke();
+        if (isMajor) {
+          const tc = `00:${String(sec).padStart(2, '0')}:00`;
+          ctx.fillText(tc, x + 4, rulerY - 4);
+          sec += 2;
+        }
+      }
+    }
+
+    // 2. Horizontal AE Layer Tracks & Bezier Motion Curves
+    for (let i = 0; i < this.tracks.length; i++) {
+      const tr = this.tracks[i];
+      const drift = this.reducedMotion ? 0 : Math.sin(time * 0.00035 + tr.phase) * 18;
+      const x1 = tr.barStart + drift;
+      const x2 = tr.barEnd + drift;
+
+      // Subtle full-row guide line
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, tr.y);
+      ctx.lineTo(this.width, tr.y);
+      ctx.stroke();
+
+      // Colored AE layer duration bar
+      ctx.strokeStyle = `rgba(${tr.color}, 0.16)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, tr.y);
+      ctx.lineTo(x2, tr.y);
+      ctx.stroke();
+
+      // Gentle bezier easing wave along the layer bar
+      ctx.strokeStyle = `rgba(${tr.color}, 0.11)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const midX = (x1 + x2) * 0.5;
+      const amp = 14 * Math.sin(time * 0.0006 + tr.phase);
+      ctx.moveTo(x1, tr.y);
+      ctx.bezierCurveTo(x1 + (x2 - x1) * 0.28, tr.y - amp, x1 + (x2 - x1) * 0.72, tr.y + amp, x2, tr.y);
+      ctx.stroke();
+
+      // End-cap ticks
+      ctx.fillStyle = `rgba(${tr.color}, 0.28)`;
+      ctx.fillRect(x1 - 1, tr.y - 4, 2, 8);
+      ctx.fillRect(x2 - 1, tr.y - 4, 2, 8);
+    }
+
+    // 3. Keyframes (◆ & Easy-Ease Hourglass) that light up near Playhead / Cursor
+    for (let i = 0; i < this.keyframes.length; i++) {
+      const kf = this.keyframes[i];
+      const tr = this.tracks[kf.trackIdx];
+      const drift = this.reducedMotion ? 0 : Math.sin(time * 0.00035 + tr.phase) * 18;
+      kf.x = kf.homeX + drift;
+
+      const distToPlayhead = Math.abs(kf.x - this.playheadX);
+      const distToMouse = this.mouse.active ? Math.hypot(kf.x - this.mouse.x, kf.y - this.mouse.y) : 999;
+
+      const playheadBoost = Math.max(0, 1 - distToPlayhead / 90);
+      const mouseBoost = Math.max(0, 1 - distToMouse / 130);
+      const boost = Math.max(playheadBoost, mouseBoost);
+
+      const s = kf.size * (1 + boost * 0.55);
+      const alpha = 0.25 + boost * 0.7;
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(${kf.color}, ${alpha.toFixed(3)})`;
+      ctx.fillStyle = boost > 0.35
+        ? `rgba(${kf.color}, ${(alpha * 0.85).toFixed(3)})`
+        : 'rgba(28, 29, 32, 0.9)';
+      ctx.lineWidth = 1.4;
+
+      if (kf.isEasyEase) {
+        this.drawHourglassKeyframe(ctx, kf.x, kf.y, s);
+      } else {
+        this.drawDiamond(ctx, kf.x, kf.y, s);
+      }
       ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. After Effects CTI Playhead Line + Live Timecode Badge
+    if (this.playheadX >= 0 && this.playheadX <= this.width) {
+      const topY = this.isHero ? 74 : 20;
+      const headColor = this.mouse.active ? 'rgba(202, 255, 51, 0.72)' : 'rgba(66, 133, 244, 0.42)';
+
+      ctx.strokeStyle = headColor;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(this.playheadX, topY);
+      ctx.lineTo(this.playheadX, this.height);
+      ctx.stroke();
+
+      if (this.isHero) {
+        // Classic AE pentagon playhead cap
+        ctx.fillStyle = this.mouse.active ? '#CAFF33' : '#4285F4';
+        ctx.beginPath();
+        ctx.moveTo(this.playheadX - 5, topY - 10);
+        ctx.lineTo(this.playheadX + 5, topY - 10);
+        ctx.lineTo(this.playheadX + 5, topY - 4);
+        ctx.lineTo(this.playheadX, topY + 2);
+        ctx.lineTo(this.playheadX - 5, topY - 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Live scrubbed frame timecode
+        const totalFrames = Math.max(0, Math.round((this.playheadX / Math.max(1, this.width)) * 240));
+        const secs = Math.floor(totalFrames / 24);
+        const frames = totalFrames % 24;
+        const label = `00:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}f`;
+        ctx.font = '600 9.5px "DM Sans", monospace';
+        ctx.fillStyle = this.mouse.active ? 'rgba(202, 255, 51, 0.85)' : 'rgba(255, 255, 255, 0.35)';
+        ctx.fillText(label, this.playheadX + 9, topY - 2);
+      }
     }
   }
 
@@ -212,21 +286,195 @@ class MicroDotGraph {
     if (this.isVisible) {
       this.drawFrame(time);
     }
-    this.rafId = requestAnimationFrame((t) => this.loop(t));
+    requestAnimationFrame((t) => this.loop(t));
   }
 }
 
 /* =========================================================
-   INITIALIZE PARTICLE CANVASES
+   FOOTER KEYFRAME PARTICLE FIELD
+   Simple floating After Effects keyframe & keying icons
+   (diamond ◆, easy-ease hourglass, hold square ■, bezier node)
+   ========================================================= */
+class KeyframeParticleField {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.palette = [
+      '202, 255, 51',   // #CAFF33 Electric Lime
+      '66, 133, 244',   // #4285F4 AE Blue
+      '167, 139, 250',  // #A78BFA Violet
+      '255, 255, 255'   // Crisp White
+    ];
+    this.types = ['diamond', 'ease', 'hold', 'bezier'];
+    this.particles = [];
+    this.mouse = { x: -9999, y: -9999, active: false };
+    this.width = 0;
+    this.height = 0;
+    this.isVisible = true;
+    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.init();
+  }
+
+  init() {
+    this.resize();
+    this.bindEvents();
+    if (this.reducedMotion) {
+      this.drawFrame(0);
+    } else {
+      requestAnimationFrame((t) => this.loop(t));
+    }
+  }
+
+  resize() {
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.width = rect.width;
+    this.height = rect.height;
+    this.canvas.width = Math.floor(this.width * dpr);
+    this.canvas.height = Math.floor(this.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.buildParticles();
+  }
+
+  buildParticles() {
+    this.particles = [];
+    const count = 48;
+    for (let i = 0; i < count; i++) {
+      const homeX = Math.random() * this.width;
+      const homeY = Math.random() * this.height;
+      this.particles.push({
+        homeX,
+        homeY,
+        x: homeX,
+        y: homeY,
+        vx: 0,
+        vy: 0,
+        size: 3.5 + Math.random() * 2.5,
+        liftSpeed: 0.14 + Math.random() * 0.22,
+        phase: Math.random() * Math.PI * 2,
+        type: this.types[i % this.types.length],
+        color: this.palette[i % this.palette.length],
+        baseAlpha: 0.2 + Math.random() * 0.25
+      });
+    }
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => this.resize(), { passive: true });
+    const target = this.canvas.parentElement;
+    target.addEventListener('mousemove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      this.mouse.x = e.clientX - rect.left;
+      this.mouse.y = e.clientY - rect.top;
+      this.mouse.active = true;
+    }, { passive: true });
+    target.addEventListener('mouseleave', () => {
+      this.mouse.active = false;
+    }, { passive: true });
+
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => { this.isVisible = entry.isIntersecting; });
+      }, { threshold: 0.02 });
+      io.observe(this.canvas);
+    }
+  }
+
+  drawKeyIcon(ctx, type, s) {
+    if (type === 'diamond') {
+      ctx.beginPath();
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s, 0);
+      ctx.lineTo(0, s);
+      ctx.lineTo(-s, 0);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (type === 'ease') {
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.75, -s * 0.75);
+      ctx.quadraticCurveTo(-s * 0.15, 0, -s * 0.75, s * 0.75);
+      ctx.lineTo(s * 0.75, s * 0.75);
+      ctx.quadraticCurveTo(s * 0.15, 0, s * 0.75, -s * 0.75);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (type === 'hold') {
+      ctx.strokeRect(-s * 0.65, -s * 0.65, s * 1.3, s * 1.3);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.9, 0);
+      ctx.lineTo(s * 0.9, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawFrame(time) {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (!this.reducedMotion) {
+        p.homeY -= p.liftSpeed;
+        if (p.homeY < -20) {
+          p.homeY = this.height + 20;
+          p.y = p.homeY;
+        }
+      }
+
+      const waveX = this.reducedMotion ? 0 : Math.sin(time * 0.0007 + p.phase) * 10;
+      let tx = p.homeX + waveX;
+      let ty = p.homeY;
+      let boost = 0;
+
+      if (this.mouse.active && !this.reducedMotion) {
+        const dx = p.x - this.mouse.x;
+        const dy = p.y - this.mouse.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 140 && dist > 0.1) {
+          boost = 1 - dist / 140;
+          tx += (dx / dist) * boost * 28;
+          ty += (dy / dist) * boost * 28;
+        }
+      }
+
+      p.vx += (tx - p.x) * 0.06;
+      p.vy += (ty - p.y) * 0.06;
+      p.vx *= 0.82;
+      p.vy *= 0.82;
+      p.x += p.vx;
+      p.y += p.vy;
+
+      const alpha = Math.min(0.9, p.baseAlpha + boost * 0.6);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.strokeStyle = `rgba(${p.color}, ${alpha.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${p.color}, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      this.drawKeyIcon(ctx, p.type, p.size * (1 + boost * 0.35));
+      ctx.restore();
+    }
+  }
+
+  loop(time) {
+    if (this.isVisible) this.drawFrame(time);
+    requestAnimationFrame((t) => this.loop(t));
+  }
+}
+
+/* =========================================================
+   INITIALIZE CANVASES
    ========================================================= */
 const heroCanvas = document.getElementById('hero-canvas');
 if (heroCanvas) {
-  new MicroDotGraph(heroCanvas, { density: 1.05, linkDist: 112, mouseRadius: 175 });
+  new AfterEffectsTimeline(heroCanvas, { isHero: true });
 }
 
 const footerCanvas = document.getElementById('footer-canvas');
 if (footerCanvas) {
-  new MicroDotGraph(footerCanvas, { density: 0.65, linkDist: 105, mouseRadius: 145 });
+  new KeyframeParticleField(footerCanvas);
 }
 
 /* =========================================================
@@ -237,7 +485,7 @@ if (footerCanvas) {
   const wordEl = document.getElementById('preloader-word');
   if (!preloader || !wordEl) return;
 
-  const words = ['Hello', 'Vanakkam', 'Motion', 'KS.'];
+  const words = ['Hello', 'Welcome', 'नमस्ते', 'வணக்கம்'];
   let idx = 0;
 
   const interval = setInterval(() => {
@@ -247,12 +495,12 @@ if (footerCanvas) {
     } else {
       clearInterval(interval);
     }
-  }, 210);
+  }, 240);
 
   window.addEventListener('load', () => {
     setTimeout(() => {
       preloader.classList.add('is-done');
-    }, 900);
+    }, 1050);
   });
 })();
 
@@ -354,58 +602,13 @@ if (footerCanvas) {
 })();
 
 /* =========================================================
-   WORK ROWS: FLOATING PREVIEW CARD + ACCORDION EXPAND
+   WORK ROWS: ACCORDION EXPAND
    ========================================================= */
 (function initWorkRows() {
-  const preview = document.getElementById('work-preview');
-  const sectorEl = document.getElementById('preview-sector');
-  const titleEl = document.getElementById('preview-title');
-  const descEl = document.getElementById('preview-desc');
-  const tagsEl = document.getElementById('preview-tags');
   const rows = document.querySelectorAll('.work-row');
-
-  let targetX = 0, targetY = 0, curX = 0, curY = 0;
-  let active = false;
-
-  document.addEventListener('mousemove', (e) => {
-    targetX = e.clientX;
-    targetY = e.clientY;
-  }, { passive: true });
-
-  function followPreview() {
-    if (active && preview) {
-      curX += (targetX - curX) * 0.14;
-      curY += (targetY - curY) * 0.14;
-      preview.style.left = `${curX}px`;
-      preview.style.top = `${curY}px`;
-    }
-    requestAnimationFrame(followPreview);
-  }
-  followPreview();
 
   rows.forEach((row) => {
     const trigger = row.querySelector('.work-row-trigger');
-
-    row.addEventListener('mouseenter', () => {
-      if (!preview) return;
-      active = true;
-      sectorEl.textContent = row.dataset.sector || '';
-      titleEl.textContent = row.dataset.title || '';
-      descEl.textContent = row.dataset.desc || '';
-      tagsEl.innerHTML = '';
-      (row.dataset.tags || '').split(',').filter(Boolean).forEach((t) => {
-        const span = document.createElement('span');
-        span.textContent = t.trim();
-        tagsEl.appendChild(span);
-      });
-      preview.classList.add('is-active');
-    });
-
-    row.addEventListener('mouseleave', () => {
-      active = false;
-      if (preview) preview.classList.remove('is-active');
-    });
-
     if (trigger) {
       trigger.addEventListener('click', () => {
         const expanded = row.classList.toggle('is-expanded');
@@ -435,6 +638,68 @@ if (footerCanvas) {
   }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
 
   els.forEach((el) => io.observe(el));
+})();
+
+/* =========================================================
+   SPEEDOMETER TITLE ANIMATION (Scroll Up & Down)
+   Fast start -> smooth slow ease-out deceleration on titles
+   ========================================================= */
+(function initSpeedoTitles() {
+  const titles = document.querySelectorAll('.speedo-title');
+  if (!titles.length) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  titles.forEach((title) => {
+    const nodes = Array.from(title.childNodes);
+    const frag = document.createDocumentFragment();
+    let wordIndex = 0;
+
+    nodes.forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const parts = node.textContent.split(/(\s+)/);
+        parts.forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) {
+            frag.appendChild(document.createTextNode(part));
+          } else {
+            const clip = document.createElement('span');
+            clip.className = 'speedo-word-clip';
+            const inner = document.createElement('span');
+            inner.className = 'speedo-word';
+            inner.textContent = part;
+            inner.style.transitionDelay = `${wordIndex * 65}ms`;
+            wordIndex++;
+            clip.appendChild(inner);
+            frag.appendChild(clip);
+          }
+        });
+      } else {
+        frag.appendChild(node.cloneNode(true));
+      }
+    });
+
+    title.innerHTML = '';
+    title.appendChild(frag);
+    if (reduced) title.classList.add('is-speedo-in');
+  });
+
+  if (reduced || !('IntersectionObserver' in window)) {
+    titles.forEach((t) => t.classList.add('is-speedo-in'));
+    return;
+  }
+
+  // Re-triggers cleanly on both scroll down and scroll up
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-speedo-in');
+      } else {
+        entry.target.classList.remove('is-speedo-in');
+      }
+    });
+  }, { threshold: 0.15 });
+
+  titles.forEach((t) => io.observe(t));
 })();
 
 /* =========================================================
@@ -489,6 +754,23 @@ if (footerCanvas) {
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => applyFilter(tab.dataset.filter));
   });
+
+  // Feathered cursor-triggered background grid (40% opacity on hover)
+  const wrap = document.getElementById('tools-wrap');
+  const gridBg = document.getElementById('tools-grid-bg');
+  if (wrap && gridBg) {
+    wrap.addEventListener('mouseenter', () => {
+      wrap.classList.add('is-grid-active');
+    });
+    wrap.addEventListener('mousemove', (e) => {
+      const rect = gridBg.getBoundingClientRect();
+      gridBg.style.setProperty('--gx', `${e.clientX - rect.left}px`);
+      gridBg.style.setProperty('--gy', `${e.clientY - rect.top}px`);
+    }, { passive: true });
+    wrap.addEventListener('mouseleave', () => {
+      wrap.classList.remove('is-grid-active');
+    });
+  }
 })();
 
 /* =========================================================
