@@ -562,10 +562,10 @@ img {
   margin: auto 0;
 }
 
-.hero-left-col {
+.hero-location-col {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 1.15rem;
 }
 
@@ -765,10 +765,13 @@ img {
 
 @media (max-width: 768px) {
   .hero-mid {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: flex-start;
     padding-top: 3rem;
     padding-bottom: 2rem;
+  }
+  .hero-location-col {
+    align-items: flex-start;
   }
 }
 
